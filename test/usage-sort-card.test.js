@@ -140,11 +140,72 @@ test("um toque conta e é salvo no servidor; toque duplo rápido conta uma vez",
   assert.equal(hass.data[KEY]["a.y"].n, 1);
 });
 
+// Toque no celular: o HA chama preventDefault() no touchend e não há "click".
+const touchTap = (wrap, { dx = 0, dy = 0, id = 1 } = {}) => {
+  wrap.dispatch("pointerdown", { pointerId: id, pointerType: "touch", isPrimary: true, button: 0, clientX: 100, clientY: 100 });
+  wrap.dispatch("pointerup", { pointerId: id, pointerType: "touch", isPrimary: true, button: 0, clientX: 100 + dx, clientY: 100 + dy });
+};
+
+test("toque no celular (sem click) conta", async () => {
+  const { create } = loadCard();
+  const hass = fakeHass();
+  const card = await create({ cards: [tile("a.x"), tile("a.y")] }, hass);
+  touchTap(card._items[1].wrap);
+  await card._saveChain;
+  assert.equal(hass.data[KEY]["a.y"].n, 1);
+});
+
+test("toque que dispara pointerup, click e hass-action conta uma vez", async () => {
+  const { create } = loadCard();
+  const card = await create({ cards: [tile("a.x")] }, fakeHass());
+  const w = card._items[0].wrap;
+  touchTap(w);
+  w.dispatch("hass-action");
+  w.dispatch("click");
+  assert.equal(card._stats["a.x"].n, 1);
+});
+
+test("arrastar o dedo ou rolar a tela não conta", async () => {
+  const { create } = loadCard();
+  const card = await create({ cards: [tile("a.x")] }, fakeHass());
+  const w = card._items[0].wrap;
+  touchTap(w, { dy: 40 }); // arrastou
+  w.dispatch("pointerdown", { pointerId: 2, pointerType: "touch", isPrimary: true, button: 0, clientX: 0, clientY: 0 });
+  w.dispatch("pointercancel", { pointerId: 2 }); // o navegador assumiu a rolagem
+  w.dispatch("pointerup", { pointerId: 2, pointerType: "touch", clientX: 0, clientY: 0 });
+  assert.equal(card._stats["a.x"], undefined);
+});
+
+test("botão direito do mouse não conta", async () => {
+  const { create } = loadCard();
+  const card = await create({ cards: [tile("a.x")] }, fakeHass());
+  const w = card._items[0].wrap;
+  w.dispatch("pointerdown", { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 2, clientX: 0, clientY: 0 });
+  w.dispatch("pointerup", { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 2, clientX: 0, clientY: 0 });
+  assert.equal(card._stats["a.x"], undefined);
+});
+
+test("só hass-action (ação pelo teclado, por exemplo) também conta", async () => {
+  const { create } = loadCard();
+  const card = await create({ cards: [tile("a.x")] }, fakeHass());
+  card._items[0].wrap.dispatch("hass-action");
+  assert.equal(card._stats["a.x"].n, 1);
+});
+
+test("toque no celular com reorder: immediate reordena", async () => {
+  const { create } = loadCard();
+  const card = await create({ reorder: "immediate", cards: [tile("a.x"), tile("a.y")] }, fakeHass());
+  touchTap(card._items[1].wrap);
+  await sleep(400);
+  assert.deepEqual(visibleOrder(card), ["a.y", "a.x"]);
+});
+
 test('count_on: action conta só "hass-action", não cliques', async () => {
   const { create } = loadCard();
   const hass = fakeHass();
   const card = await create({ count_on: "action", cards: [tile("a.x")] }, hass);
   card._items[0].wrap.dispatch("click");
+  touchTap(card._items[0].wrap);
   assert.equal(card._stats["a.x"], undefined);
   card._items[0].wrap.dispatch("hass-action");
   assert.equal(card._stats["a.x"].n, 1);

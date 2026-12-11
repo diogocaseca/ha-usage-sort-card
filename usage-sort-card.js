@@ -3,7 +3,7 @@
  * filhos pelo uso (mais usados primeiro), com layout horizontal ou vertical
  * e cards fixados no início ou no fim.
  */
-const USC_VERSION = "1.2.1";
+const USC_VERSION = "1.2.2";
 
 const hash = (s) => {
   let h = 5381;
@@ -46,7 +46,7 @@ class UsageSortCard extends HTMLElement {
       half_life_days: 14,       // 0 = sem esquecimento
       storage: "user",          // user (servidor, por usuário) | local (navegador)
       storage_key: "usage_sort_card",
-      count_on: "click",        // click | action
+      count_on: "click",        // click (qualquer toque) | action (só hass-action)
       scroll: false,
       card_width: "160px",
       show_counts: false,
@@ -229,7 +229,6 @@ class UsageSortCard extends HTMLElement {
     this._wrapEl = root.querySelector(".wrap");
     this._sig = null;
 
-    const evName = c.count_on === "action" ? "hass-action" : "click";
     for (const it of this._items) {
       const wrap = document.createElement("div");
       wrap.className = "item";
@@ -237,11 +236,40 @@ class UsageSortCard extends HTMLElement {
       it.el = this._createChild(helpers, it);
       wrap.appendChild(it.el);
       this._syncHidden(it);
-      wrap.addEventListener(evName, () => this._use(it), { capture: true });
+      this._listenUse(wrap, it);
       // Os cards entram no DOM uma única vez; a ordem é feita só com CSS "order".
       this._wrapEl.appendChild(wrap);
     }
     this._apply(false);
+  }
+
+  // Liga os eventos que contam um uso do card.
+  // No celular, o tratador de toque do HA chama preventDefault() no touchend e o
+  // navegador não gera "click"; por isso o toque é detectado pelos eventos de
+  // ponteiro. "click" (mouse, teclado) e "hass-action" também contam; um mesmo
+  // toque que dispara vários deles conta uma vez só (_use ignora repetições).
+  _listenUse(wrap, it) {
+    const use = () => this._use(it);
+    const opt = { capture: true, passive: true };
+    wrap.addEventListener("hass-action", use, opt);
+    if (this._config.count_on === "action") return;
+
+    let down = null;
+    wrap.addEventListener("pointerdown", (ev) => {
+      down = ev.isPrimary === false || (ev.pointerType === "mouse" && ev.button !== 0)
+        ? null
+        : { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+    }, opt);
+    wrap.addEventListener("pointerup", (ev) => {
+      const d = down;
+      down = null;
+      if (!d || ev.pointerId !== d.id) return;
+      if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 10) return; // arrastou: não é toque
+      use();
+    }, opt);
+    // rolar a tela no celular cancela o ponteiro: não conta
+    wrap.addEventListener("pointercancel", () => { down = null; }, opt);
+    wrap.addEventListener("click", use, opt);
   }
 
   // ---------- pontuação ----------

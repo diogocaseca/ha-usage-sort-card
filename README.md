@@ -37,7 +37,7 @@ O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-car
 2. Em **Configurações → Painéis → ⋮ → Recursos**, adicione o recurso abaixo. Se o menu **Recursos** não aparecer, ligue o **Modo avançado** no seu perfil de usuário.
    - URL: `/local/usage-sort-card.js?v=1`
    - Tipo: **Módulo JavaScript**
-3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.2.1`.
+3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.2.2`.
 
 Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o Marketplace ou o HACS, apague o recurso `/local/usage-sort-card.js` antigo.
 
@@ -91,7 +91,7 @@ card_width: 170px
 | `half_life_days` | `14` | Meia-vida dos cliques. Um clique de 14 dias atrás vale metade de um de hoje. `0` desliga (conta tudo para sempre) |
 | `storage` | `user` | `user`: salva no servidor do HA, **separado por usuário** do HA. A ordem segue a pessoa no celular, no tablet e no computador. `local`: salva só neste navegador, **compartilhado** por todos os usuários que entrarem nele |
 | `storage_key` | `usage_sort_card` | Chave onde os dados ficam. Todos os cards com a mesma chave **compartilham as contagens**: a mesma luz em dois dashboards soma os cliques dos dois. Use chaves diferentes para ter contagens separadas |
-| `count_on` | `click` | `click`: qualquer toque no card. `action`: só quando o card dispara uma ação do HA (tap/hold) |
+| `count_on` | `click` | `click`: qualquer toque no card, com mouse, dedo ou teclado. Arrastar o dedo ou rolar a tela não conta. `action`: só quando o card dispara uma ação do HA (`hass-action`, como tap ou hold). Cards personalizados que navegam por conta própria podem não disparar essa ação; nesse caso, use `click` |
 | `scroll` | `false` | No horizontal, rola de lado em vez de dividir a largura |
 | `card_width` | `160px` | Largura de cada card com `scroll: true` |
 | `show_counts` | `false` | Mostra um selo com cliques e pontuação (bom para testar) |

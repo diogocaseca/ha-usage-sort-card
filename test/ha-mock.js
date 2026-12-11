@@ -39,7 +39,9 @@ class FakeElement {
   prepend(c) { this.children.unshift(c); }
   replaceChild(n, o) { this.children[this.children.indexOf(o)] = n; }
   addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }
-  dispatch(name) { for (const fn of this.listeners[name] || []) fn({ stopPropagation() {} }); }
+  dispatch(name, props = {}) {
+    for (const fn of this.listeners[name] || []) fn({ type: name, stopPropagation() {}, ...props });
+  }
   querySelector() { return null; }
   getBoundingClientRect() { return { left: 0, top: 0 }; }
   animate() { this.animations++; }
