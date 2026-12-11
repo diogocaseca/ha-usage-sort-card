@@ -14,6 +14,26 @@ class FakeElement {
     this.listeners = {};
     this.connects = 0; // quantas vezes entrou no DOM
     this.animations = 0;
+    this.attrs = {};
+    this.observers = [];
+  }
+  get hidden() { return "hidden" in this.attrs; }
+  set hidden(v) { this.toggleAttribute("hidden", !!v); }
+  hasAttribute(n) { return n in this.attrs; }
+  toggleAttribute(n, force) {
+    const on = force === undefined ? !(n in this.attrs) : !!force;
+    if (on) this.attrs[n] = ""; else delete this.attrs[n];
+    this._mutated(n);
+    return on;
+  }
+  // Simula o HA escondendo/mostrando um card: atributo hidden + display inline.
+  setVisible(visible) {
+    this.style.display = visible ? "" : "none";
+    this.toggleAttribute("hidden", !visible);
+    this.dispatch("card-visibility-changed");
+  }
+  _mutated(attributeName) {
+    for (const o of this.observers) if (o.filter.includes(attributeName)) o.cb([{ attributeName }]);
   }
   appendChild(c) { this.children.push(c); c.connects++; return c; }
   prepend(c) { this.children.unshift(c); }
@@ -51,9 +71,16 @@ function fakeHass(initial = {}) {
   return hass;
 }
 
-function loadCard({ times = 1, localData = {} } = {}) {
+// Imita o <hui-card> do Home Assistant (cria o card de verdade no load()).
+class FakeHuiCard extends FakeElement {
+  constructor() { super("hui-card"); this.loaded = 0; }
+  load() { this.loaded++; this.card = new FakeElement("card"); this.card.cfg = this.config; }
+}
+
+function loadCard({ times = 1, localData = {}, huiCard = false } = {}) {
   let Cls;
   let defines = 0;
+  const registry = huiCard ? { "hui-card": FakeHuiCard } : {};
   const env = {
     console: { ...console, info() {}, warn() {} },
     Promise, Date, Math, JSON, Map, Set, Object, Array, Number, String, Error,
@@ -65,14 +92,19 @@ function loadCard({ times = 1, localData = {} } = {}) {
       }
     },
     customElements: {
-      get: () => Cls,
-      define: (_name, c) => { defines++; Cls = c; },
+      get: (name) => registry[name],
+      define: (name, c) => { defines++; registry[name] = c; Cls = c; },
+    },
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; this.targets = []; }
+      observe(el, opts) { this.filter = opts.attributeFilter || []; el.observers.push(this); this.targets.push(el); }
+      disconnect() { for (const el of this.targets) el.observers = el.observers.filter((o) => o !== this); this.targets = []; }
     },
     document: {
       visibilityState: "visible",
       addEventListener() {},
       removeEventListener() {},
-      createElement: (tag) => new FakeElement(tag),
+      createElement: (tag) => (registry[tag] ? new registry[tag]() : new FakeElement(tag)),
     },
     localStorage: {
       d: { ...localData },

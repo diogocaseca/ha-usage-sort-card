@@ -37,7 +37,7 @@ O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-car
 2. Em **Configurações → Painéis → ⋮ → Recursos**, adicione o recurso abaixo. Se o menu **Recursos** não aparecer, ligue o **Modo avançado** no seu perfil de usuário.
    - URL: `/local/usage-sort-card.js?v=1`
    - Tipo: **Módulo JavaScript**
-3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.1.0`.
+3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.2.0`.
 
 Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o Marketplace ou o HACS, apague o recurso `/local/usage-sort-card.js` antigo.
 
@@ -105,6 +105,22 @@ Cada item de `cards` pode ser um card normal ou `{ card, pin, id }`:
   - card sem entidade: hash da configuração.
 
   O hash muda quando você edita o card, e isso zera a contagem dele. Use `id` nos cards que você costuma editar.
+
+### Cards que aparecem só às vezes
+
+Cards `conditional` e cards com `visibility:` funcionam como num stack comum. Quando um card fica escondido, ele não ocupa espaço nenhum: nem o card nem o espaçamento entre os cards. Ele continua no mesmo lugar da ordem e volta para lá quando aparecer de novo.
+
+```yaml
+cards:
+  - type: tile
+    entity: light.sala
+  - type: tile
+    entity: media_player.tv
+    visibility:
+      - condition: state
+        entity: media_player.tv
+        state_not: "off"
+```
 
 ## Como a ordem é calculada
 

@@ -3,7 +3,7 @@
  * filhos pelo uso (mais usados primeiro), com layout horizontal ou vertical
  * e cards fixados no início ou no fim.
  */
-const USC_VERSION = "1.1.0";
+const USC_VERSION = "1.2.0";
 
 const hash = (s) => {
   let h = 5381;
@@ -149,17 +149,51 @@ class UsageSortCard extends HTMLElement {
   }
 
   _createChild(helpers, it) {
-    const el = helpers.createCardElement(it.config);
-    if (this._hass) el.hass = this._hass;
-    el.preview = this._preview;
-    el.editMode = this._editMode;
-    el.addEventListener("ll-rebuild", (ev) => {
-      ev.stopPropagation();
-      const fresh = this._createChild(helpers, it);
-      it.wrap.replaceChild(fresh, it.el);
-      it.el = fresh;
-    });
+    let el;
+    if (customElements.get("hui-card")) {
+      // Igual aos stacks nativos: o <hui-card> do HA cria o card, trata
+      // "visibility:" e cards condicionais, e se reconstrói sozinho (ll-rebuild).
+      el = document.createElement("hui-card");
+      if (this._hass) el.hass = this._hass;
+      el.preview = this._preview;
+      el.editMode = this._editMode;
+      el.config = it.config;
+      el.load();
+    } else {
+      // Versões antigas do HA, sem <hui-card>
+      el = helpers.createCardElement(it.config);
+      if (this._hass) el.hass = this._hass;
+      el.preview = this._preview;
+      el.editMode = this._editMode;
+      el.addEventListener("ll-rebuild", (ev) => {
+        ev.stopPropagation();
+        const fresh = this._createChild(helpers, it);
+        it.wrap.replaceChild(fresh, it.el);
+        it.el = fresh;
+        this._syncHidden(it);
+      });
+    }
+    this._watchHidden(it, el);
     return el;
+  }
+
+  // Quando o card filho some (condição falsa), esconde também a caixa em volta
+  // dele, para não sobrar o espaçamento (gap) do flex.
+  _watchHidden(it, el) {
+    if (it.observer) it.observer.disconnect();
+    if (typeof MutationObserver === "function") {
+      it.observer = new MutationObserver(() => this._syncHidden(it));
+      it.observer.observe(el, { attributes: true, attributeFilter: ["hidden", "style"] });
+    }
+    el.addEventListener("card-visibility-changed", () => this._syncHidden(it));
+  }
+
+  _syncHidden(it) {
+    const el = it.el;
+    if (!it.wrap || !el) return;
+    const hidden = !!(el.hidden || (el.hasAttribute && el.hasAttribute("hidden")) ||
+      (el.style && el.style.display === "none"));
+    if (it.wrap.hidden !== hidden) it.wrap.hidden = hidden;
   }
 
   async _build() {
@@ -177,7 +211,8 @@ class UsageSortCard extends HTMLElement {
         .wrap.horizontal.scroll { overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
         .wrap.horizontal.scroll > .item { flex: 0 0 ${c.card_width}; scroll-snap-align: start; }
         .item { position: relative; }
-        .item > :not(.badge) { display: block; height: 100%; }
+        .item[hidden] { display: none !important; }
+        .item > :not(.badge):not([hidden]) { display: block; height: 100%; }
         .badge { position: absolute; top: 4px; left: 4px; z-index: 1; pointer-events: none;
           font: 600 11px/1 var(--ha-font-family-body, sans-serif); padding: 3px 6px; border-radius: 8px;
           background: var(--primary-color); color: var(--text-primary-color, #fff); }
@@ -193,6 +228,7 @@ class UsageSortCard extends HTMLElement {
       it.wrap = wrap;
       it.el = this._createChild(helpers, it);
       wrap.appendChild(it.el);
+      this._syncHidden(it);
       wrap.addEventListener(evName, () => this._use(it), { capture: true });
       // Os cards entram no DOM uma única vez; a ordem é feita só com CSS "order".
       this._wrapEl.appendChild(wrap);

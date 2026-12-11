@@ -176,6 +176,56 @@ test("preview e editMode são repassados aos cards filhos, inclusive após ll-re
   assert.equal(card._items[0].wrap.children.includes(fresh), true);
 });
 
+// ---------- cards que somem (condicionais / visibility) ----------
+
+test("com <hui-card> disponível, usa ele como os stacks nativos", async () => {
+  const { create } = loadCard({ huiCard: true });
+  const card = await create({ cards: [tile("a.x")] }, fakeHass());
+  const el = card._items[0].el;
+  assert.equal(el.tag, "hui-card");
+  assert.equal(el.loaded, 1);
+  assert.deepEqual(el.config, tile("a.x"));
+  card.preview = true;
+  assert.equal(el.preview, true);
+});
+
+for (const huiCard of [true, false]) {
+  test(`card escondido não deixa espaço sobrando (${huiCard ? "hui-card" : "sem hui-card"})`, async () => {
+    const { create } = loadCard({ huiCard });
+    const card = await create({ cards: [tile("a.x"), { type: "conditional", conditions: [], card: tile("a.y") }] }, fakeHass());
+    const it = card._items[1];
+    assert.equal(it.wrap.hidden, false);
+    it.el.setVisible(false);
+    assert.equal(it.wrap.hidden, true);
+    it.el.setVisible(true);
+    assert.equal(it.wrap.hidden, false);
+  });
+}
+
+test("card que já nasce escondido também esconde a caixa", async () => {
+  const { Card, env } = loadCard({ huiCard: true });
+  const origLoad = env.customElements.get("hui-card").prototype.load;
+  env.customElements.get("hui-card").prototype.load = function () {
+    origLoad.call(this);
+    this.style.display = "none";
+    this.attrs.hidden = ""; // sem disparar observer: já estava assim ao entrar
+  };
+  const card = new Card();
+  card.setConfig({ cards: [tile("a.x")] });
+  await card._ready;
+  assert.equal(card._items[0].wrap.hidden, true);
+});
+
+test("só o evento card-visibility-changed já basta para atualizar", async () => {
+  const { create } = loadCard({ huiCard: true });
+  const card = await create({ cards: [tile("a.x")] }, fakeHass());
+  const it = card._items[0];
+  it.el.observers = []; // sem MutationObserver
+  it.el.style.display = "none";
+  it.el.dispatch("card-visibility-changed");
+  assert.equal(it.wrap.hidden, true);
+});
+
 // ---------- quando a ordem muda ----------
 
 test("reorder: load só muda a ordem ao recarregar", async () => {
