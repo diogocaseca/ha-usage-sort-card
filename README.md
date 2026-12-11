@@ -4,13 +4,28 @@ Card para o Home Assistant que funciona como um `horizontal-stack` / `vertical-s
 
 ## Instalação
 
+### Pelo HACS (recomendado)
+
+[![Abrir no HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=diogocaseca&repository=ha-usage-sort-card&category=plugin)
+
+Ou, manualmente no HACS:
+
+1. Abra o **HACS**, clique em **⋮ → Repositórios personalizados**.
+2. Em **Repositório**, cole `https://github.com/diogocaseca/ha-usage-sort-card` e, em **Tipo**, escolha **Painel** (Dashboard).
+3. Procure **Usage Sort Card** no HACS e clique em **Baixar**.
+4. Recarregue o navegador (Ctrl+F5).
+
+O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-card.js`) e avisa quando houver atualização.
+
+### Manual
+
 1. Copie `usage-sort-card.js` para `/config/www/usage-sort-card.js`.
 2. Em **Configurações → Painéis → ⋮ → Recursos**, adicione o recurso abaixo. Se o menu **Recursos** não aparecer, ligue o **Modo avançado** no seu perfil de usuário.
    - URL: `/local/usage-sort-card.js?v=1`
    - Tipo: **Módulo JavaScript**
 3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.1.0`.
 
-Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada.
+Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o HACS, apague o recurso `/local/...` antigo.
 
 ## Exemplo
 
@@ -124,6 +139,8 @@ Os testes ficam em `test/` e não fazem parte do card: só o `usage-sort-card.js
 ```bash
 node --test
 ```
+
+No GitHub, os testes e a validação do HACS rodam a cada push (`.github/workflows/`).
 
 O que é coberto: validação da configuração, ordem com cards fixados, meia-vida, ids, contagem de toques (incluindo preview e modo de edição), quando a ordem é aplicada, falhas de leitura e gravação no servidor, cópia local e tamanhos. A parte visual (animação, larguras) não é testada: confira num Home Assistant de verdade.
 
