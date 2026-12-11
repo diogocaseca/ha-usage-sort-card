@@ -182,9 +182,11 @@ O que é coberto: validação da configuração, ordem com cards fixados, meia-v
 2. Crie uma tag anotada com as notas da versão e envie:
 
    ```bash
-   git tag -a v1.3.0 -m "v1.3.0" -m "- O que mudou nesta versão"
+   git tag -a --cleanup=verbatim v1.3.0 -m "v1.3.0" -m "- O que mudou nesta versão"
    git push origin v1.3.0
    ```
+
+O `--cleanup=verbatim` mantém as linhas que começam com `#` (títulos em Markdown); sem ele, o git as apaga da mensagem.
 
 O workflow `.github/workflows/release.yml` roda os testes, confere se a tag bate com o `USC_VERSION` e cria a release no GitHub usando a mensagem da tag como notas. O Marketplace e o HACS passam a mostrar a versão nova e avisam quem tem o card instalado.
 
