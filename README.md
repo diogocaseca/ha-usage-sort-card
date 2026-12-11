@@ -37,7 +37,7 @@ O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-car
 2. Em **Configurações → Painéis → ⋮ → Recursos**, adicione o recurso abaixo. Se o menu **Recursos** não aparecer, ligue o **Modo avançado** no seu perfil de usuário.
    - URL: `/local/usage-sort-card.js?v=1`
    - Tipo: **Módulo JavaScript**
-3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.2.2`.
+3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.3.0`.
 
 Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o Marketplace ou o HACS, apague o recurso `/local/usage-sort-card.js` antigo.
 
@@ -81,6 +81,22 @@ layout: horizontal
 scroll: true
 card_width: 170px
 ```
+
+## Editor visual
+
+O card pode ser configurado pela tela de edição do dashboard, sem escrever YAML:
+
+- **Opções gerais** no topo: layout, quando reordenar, meia-vida, o que conta como uso, onde salvar, chave das contagens, rolagem lateral e mostrar contagens.
+- **Uma aba por card**, como no `vertical-stack`. Abas marcadas com ⇤ estão fixadas no início e com ⇥ no fim. Em cada aba:
+  - **Fixar**: não (ordena pelo uso), no início ou no fim;
+  - **id**: identificador das contagens. Vazio usa o id automático, mostrado logo abaixo do campo;
+  - o **editor do próprio card**, visual ou de código (botão `{ }`);
+  - botões para **mover** o card na lista e **remover**.
+- O **+** abre o seletor de cards do Home Assistant para adicionar um card novo.
+
+Editar um card sem `entity` (como `picture-glance`) mudaria o id automático dele e zeraria a contagem. Para evitar isso, o editor grava o id que ele já tinha no campo `id` antes de salvar a mudança.
+
+A lista de cards usa o editor de cards e o seletor de cards do próprio Home Assistant, que não são uma API oficial para cards personalizados. Se uma atualização do Home Assistant mudar essas peças, a aba mostra um aviso e o card continua funcionando: edite pelo editor de código do card inteiro.
 
 ## Opções
 

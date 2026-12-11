@@ -36,6 +36,7 @@ class FakeElement {
     for (const o of this.observers) if (o.filter.includes(attributeName)) o.cb([{ attributeName }]);
   }
   appendChild(c) { this.children.push(c); c.connects++; return c; }
+  append(...cs) { for (const c of cs) this.appendChild(c); }
   prepend(c) { this.children.unshift(c); }
   replaceChild(n, o) { this.children[this.children.indexOf(o)] = n; }
   addEventListener(name, fn) { (this.listeners[name] = this.listeners[name] || []).push(fn); }
@@ -81,15 +82,30 @@ class FakeHuiCard extends FakeElement {
   load() { this.loaded++; this.card = new FakeElement("card"); this.card.cfg = this.config; }
 }
 
-function loadCard({ times = 1, localData = {}, huiCard = false } = {}) {
+// Imitam as peças internas do editor do HA.
+class FakeCardElementEditor extends FakeElement {
+  constructor() { super("hui-card-element-editor"); this.toggled = 0; }
+  toggleMode() { this.toggled++; }
+}
+class FakeCardPicker extends FakeElement { constructor() { super("hui-card-picker"); } }
+
+function loadCard({ times = 1, localData = {}, huiCard = false, haEditors = false } = {}) {
   let Cls;
   let defines = 0;
   const registry = huiCard ? { "hui-card": FakeHuiCard } : {};
+  if (haEditors) {
+    registry["hui-card-element-editor"] = FakeCardElementEditor;
+    registry["hui-card-picker"] = FakeCardPicker;
+  }
   const env = {
     console: { ...console, info() {}, warn() {} },
     Promise, Date, Math, JSON, Map, Set, Object, Array, Number, String, Error,
     setTimeout, clearTimeout,
+    CustomEvent: class {
+      constructor(type, init = {}) { this.type = type; this.detail = init.detail; this.bubbles = init.bubbles; this.composed = init.composed; }
+    },
     HTMLElement: class {
+      dispatchEvent(ev) { (this.firedEvents = this.firedEvents || []).push(ev); return true; }
       attachShadow() {
         const wrap = new FakeElement("div");
         this.shadowRoot = { set innerHTML(_v) {}, querySelector: () => wrap, wrap };
@@ -97,7 +113,11 @@ function loadCard({ times = 1, localData = {}, huiCard = false } = {}) {
     },
     customElements: {
       get: (name) => registry[name],
-      define: (name, c) => { defines++; registry[name] = c; Cls = c; },
+      define: (name, c) => {
+        if (registry[name]) throw new Error(`"${name}" já foi definido`);
+        registry[name] = c;
+        if (name === "usage-sort-card") { defines++; Cls = c; }
+      },
     },
     MutationObserver: class {
       constructor(cb) { this.cb = cb; this.targets = []; }
@@ -136,7 +156,7 @@ function loadCard({ times = 1, localData = {}, huiCard = false } = {}) {
     await card._saveChain;
     return card;
   };
-  return { Card: Cls, env, defines: () => defines, create };
+  return { Card: Cls, Editor: registry["usage-sort-card-editor"], env, defines: () => defines, create };
 }
 
 // Ordem visível (pela propriedade CSS "order") como lista de ids.
