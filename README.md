@@ -176,6 +176,18 @@ No GitHub, os testes e a validação do HACS/Marketplace (`hacs/action`) rodam a
 
 O que é coberto: validação da configuração, ordem com cards fixados, meia-vida, ids, contagem de toques (incluindo preview e modo de edição), quando a ordem é aplicada, falhas de leitura e gravação no servidor, cópia local e tamanhos. A parte visual (animação, larguras) não é testada: confira num Home Assistant de verdade.
 
+## Lançar uma versão nova
+
+1. Mude `USC_VERSION` no `usage-sort-card.js` (e a versão citada na seção de instalação do README), faça o commit e o push.
+2. Crie uma tag anotada com as notas da versão e envie:
+
+   ```bash
+   git tag -a v1.3.0 -m "v1.3.0" -m "- O que mudou nesta versão"
+   git push origin v1.3.0
+   ```
+
+O workflow `.github/workflows/release.yml` roda os testes, confere se a tag bate com o `USC_VERSION` e cria a release no GitHub usando a mensagem da tag como notas. O Marketplace e o HACS passam a mostrar a versão nova e avisam quem tem o card instalado.
+
 ## Licença
 
 [MIT](LICENSE)
