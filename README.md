@@ -4,18 +4,32 @@ Card para o Home Assistant que funciona como um `horizontal-stack` / `vertical-s
 
 ## Instalação
 
-### Pelo HACS (recomendado)
+### Pelo Marketplace (Home Assistant 2026.11 ou mais novo, recomendado)
 
-[![Abrir no HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=diogocaseca&repository=ha-usage-sort-card&category=plugin)
+A partir do Home Assistant 2026.11, o HACS faz parte do Home Assistant com o nome **Marketplace**. O Marketplace só aparece para administradores.
 
-Ou, manualmente no HACS:
+[![Abrir no Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=diogocaseca&repository=ha-usage-sort-card&category=plugin)
 
-1. Abra o **HACS**, clique em **⋮ → Repositórios personalizados**.
+Ou, passo a passo:
+
+1. Vá em **Configurações → Marketplace**.
+2. No canto superior direito, clique em **Adicionar por link** (*Add from link*).
+3. Em **Link do GitHub**, cole `https://github.com/diogocaseca/ha-usage-sort-card` (ou só `diogocaseca/ha-usage-sort-card`) e clique em **Adicionar**.
+   - Na primeira vez, o Marketplace pede para conectar uma conta do GitHub. É preciso para adicionar repositórios que não estão no catálogo.
+   - O tipo é detectado sozinho. Se ele perguntar, escolha **Dashboard** (Painel).
+4. Abra **Usage Sort Card** e instale.
+5. Recarregue o navegador (Ctrl+F5).
+
+O Marketplace adiciona o recurso do painel sozinho (`/local/community/ha-usage-sort-card/usage-sort-card.js`) e avisa quando houver atualização. Se os seus recursos de painel são configurados em YAML, ele não consegue adicionar sozinho: a tela de instalação mostra o recurso para você copiar para o YAML.
+
+### Pelo HACS (Home Assistant 2026.10 ou mais antigo)
+
+1. Abra o **HACS** e clique em **⋮ → Repositórios personalizados**.
 2. Em **Repositório**, cole `https://github.com/diogocaseca/ha-usage-sort-card` e, em **Tipo**, escolha **Painel** (Dashboard).
 3. Procure **Usage Sort Card** no HACS e clique em **Baixar**.
 4. Recarregue o navegador (Ctrl+F5).
 
-O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-card.js`) e avisa quando houver atualização.
+O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-card.js`). Ao atualizar para o Home Assistant 2026.11, a instalação passa para o Marketplace automaticamente e o caminho `/hacsfiles/` continua funcionando.
 
 ### Manual
 
@@ -25,7 +39,7 @@ O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-car
    - Tipo: **Módulo JavaScript**
 3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.1.0`.
 
-Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o HACS, apague o recurso `/local/...` antigo.
+Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o Marketplace ou o HACS, apague o recurso `/local/usage-sort-card.js` antigo.
 
 ## Exemplo
 
@@ -140,7 +154,7 @@ Os testes ficam em `test/` e não fazem parte do card: só o `usage-sort-card.js
 node --test
 ```
 
-No GitHub, os testes e a validação do HACS rodam a cada push (`.github/workflows/`).
+No GitHub, os testes e a validação do HACS/Marketplace (`hacs/action`) rodam a cada push (`.github/workflows/`).
 
 O que é coberto: validação da configuração, ordem com cards fixados, meia-vida, ids, contagem de toques (incluindo preview e modo de edição), quando a ordem é aplicada, falhas de leitura e gravação no servidor, cópia local e tamanhos. A parte visual (animação, larguras) não é testada: confira num Home Assistant de verdade.
 
