@@ -1,0 +1,132 @@
+# usage-sort-card
+
+Card para o Home Assistant que funciona como um `horizontal-stack` / `vertical-stack`, mas **ordena os cards pelo uso**: quanto mais você toca num card, mais perto do início ele fica. Também dá para **fixar** cards no início ou no fim.
+
+## Instalação
+
+1. Copie `usage-sort-card.js` para `/config/www/usage-sort-card.js`.
+2. Em **Configurações → Painéis → ⋮ → Recursos**, adicione o recurso abaixo. Se o menu **Recursos** não aparecer, ligue o **Modo avançado** no seu perfil de usuário.
+   - URL: `/local/usage-sort-card.js?v=1`
+   - Tipo: **Módulo JavaScript**
+3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.1.0`.
+
+Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada.
+
+## Exemplo
+
+```yaml
+type: custom:usage-sort-card
+layout: horizontal        # horizontal | vertical
+reorder: load             # load | immediate | número de segundos
+half_life_days: 14
+cards:
+  # Card fixado no início (formato com "card:")
+  - pin: start
+    card:
+      type: tile
+      entity: alarm_control_panel.casa
+
+  # Cards soltos: escreva normalmente, como num stack comum
+  - type: tile
+    entity: light.sala
+  - type: tile
+    entity: light.quarto
+  - type: tile
+    entity: climate.ar_quarto
+
+  # Card fixado no fim, com id próprio
+  - pin: end
+    id: cenas
+    card:
+      type: button
+      name: Cenas
+      tap_action:
+        action: navigate
+        navigation_path: /dashboard-casa/cenas
+```
+
+Para rolar na horizontal em vez de espremer os cards:
+
+```yaml
+layout: horizontal
+scroll: true
+card_width: 170px
+```
+
+## Opções
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `layout` | `vertical` | `horizontal` ou `vertical` |
+| `reorder` | `load` | Quando a nova ordem é aplicada. `load`: ao abrir o dashboard ou voltar para ele. `immediate`: logo após o toque. Número (ex.: `30` ou `"30"`): depois de N segundos sem toques. Outro valor dá erro |
+| `half_life_days` | `14` | Meia-vida dos cliques. Um clique de 14 dias atrás vale metade de um de hoje. `0` desliga (conta tudo para sempre) |
+| `storage` | `user` | `user`: salva no servidor do HA, por usuário (vale no celular e no tablet). `local`: só neste navegador |
+| `storage_key` | `usage_sort_card` | Chave onde os dados ficam. Todos os cards com a mesma chave **compartilham as contagens**: a mesma luz em dois dashboards soma os cliques dos dois. Use chaves diferentes para ter contagens separadas |
+| `count_on` | `click` | `click`: qualquer toque no card. `action`: só quando o card dispara uma ação do HA (tap/hold) |
+| `scroll` | `false` | No horizontal, rola de lado em vez de dividir a largura |
+| `card_width` | `160px` | Largura de cada card com `scroll: true` |
+| `show_counts` | `false` | Mostra um selo com cliques e pontuação (bom para testar) |
+
+Cada item de `cards` pode ser um card normal ou `{ card, pin, id }`:
+
+- `pin`: `start` ou `end`. Os fixados ficam na ordem em que estão no YAML.
+- `id`: identificador estável da contagem. Se omitido:
+  - card com `entity` única na lista: usa o `entity`;
+  - mesma `entity` em mais de um card (ex.: um `tile` e um `history-graph` da mesma luz): `entity` + hash da configuração;
+  - card sem entidade: hash da configuração.
+
+  O hash muda quando você edita o card, e isso zera a contagem dele. Use `id` nos cards que você costuma editar.
+
+## Como a ordem é calculada
+
+```
+início = cards com pin: start, na ordem do YAML
+soltos = demais cards, por pontuação ↓, depois último uso ↓, depois ordem do YAML
+fim    = cards com pin: end, na ordem do YAML
+```
+
+Pontuação a cada toque: `pontuação_atual × 0,5^(dias_desde_último_uso / half_life_days) + 1`.
+
+A ordem é aplicada com a propriedade CSS `order`: os cards nunca são removidos e recolocados na página, então câmeras ao vivo e iframes não reiniciam. A ordem de navegação pelo teclado (Tab) continua sendo a do YAML.
+
+Com `storage: user`, o card guarda uma cópia das contagens no navegador e já abre na última ordem conhecida, sem esperar o servidor. Se a leitura ou a gravação no servidor falhar, nada é sobrescrito: o card tenta de novo no próximo toque ou ao reabrir o dashboard.
+
+## View de seções
+
+O card ocupa a largura inteira (12 colunas) no layout `horizontal` e meia largura (6 colunas) no `vertical`. Para mudar, use `grid_options`:
+
+```yaml
+grid_options:
+  columns: 12
+```
+
+No modo de edição do dashboard e no editor de cards, os toques não são contados.
+
+## Zerar as contagens
+
+O jeito mais simples é mudar o `storage_key`.
+
+Para zerar a chave atual, rode no console do navegador (F12) com o HA aberto:
+
+```js
+localStorage.removeItem("usage_sort_card__cache");
+document.querySelector("home-assistant").hass.callWS({
+  type: "frontend/set_user_data", key: "usage_sort_card", value: {}
+}).then(() => location.reload());
+```
+
+Faça isso com o dashboard fechado nos outros aparelhos, ou recarregue-os em seguida. Um aparelho com o dashboard aberto ainda tem as contagens antigas na memória e as grava de volta no próximo toque. Nos outros navegadores, a cópia local antiga também é reenviada: rode a linha do `localStorage.removeItem` neles também.
+
+## Testes
+
+Os testes ficam em `test/` e não fazem parte do card: só o `usage-sort-card.js` vai para o Home Assistant. Eles simulam o navegador e o Home Assistant (`test/ha-mock.js`) e rodam com o executor de testes do próprio Node (versão 18 ou mais nova), sem instalar nada:
+
+```bash
+node --test
+```
+
+O que é coberto: validação da configuração, ordem com cards fixados, meia-vida, ids, contagem de toques (incluindo preview e modo de edição), quando a ordem é aplicada, falhas de leitura e gravação no servidor, cópia local e tamanhos. A parte visual (animação, larguras) não é testada: confira num Home Assistant de verdade.
+
+## Licença
+
+[MIT](LICENSE)

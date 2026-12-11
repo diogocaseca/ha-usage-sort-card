@@ -1,0 +1,19 @@
+# Dependências e relatórios (caso um dia use npm)
+node_modules/
+coverage/
+npm-debug.log*
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Configuração local do Claude Code
+.claude/settings.local.json
+
+# Variáveis de ambiente
+.env
+.env.*
