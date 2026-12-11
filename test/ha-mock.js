@@ -46,8 +46,10 @@ class FakeElement {
 }
 
 // Servidor falso para frontend/get_user_data e frontend/set_user_data.
-function fakeHass(initial = {}) {
+// Cada fakeHass é um usuário logado, com os próprios dados no servidor.
+function fakeHass(initial = {}, userId = "u1") {
   const hass = {
+    user: { id: userId },
     data: JSON.parse(JSON.stringify(initial)),
     failRead: false,
     failWrite: false,

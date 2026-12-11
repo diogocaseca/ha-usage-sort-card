@@ -37,7 +37,7 @@ O HACS adiciona o recurso sozinho (`/hacsfiles/ha-usage-sort-card/usage-sort-car
 2. Em **Configurações → Painéis → ⋮ → Recursos**, adicione o recurso abaixo. Se o menu **Recursos** não aparecer, ligue o **Modo avançado** no seu perfil de usuário.
    - URL: `/local/usage-sort-card.js?v=1`
    - Tipo: **Módulo JavaScript**
-3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.2.0`.
+3. Recarregue o navegador (Ctrl+F5). No console deve aparecer `USAGE-SORT-CARD v1.2.1`.
 
 Ao atualizar o arquivo, aumente o `?v=` do recurso para evitar cache. Carregar o arquivo duas vezes (por exemplo, com dois `?v=` diferentes) não quebra nada: a segunda cópia é ignorada. Se você mudar da instalação manual para o Marketplace ou o HACS, apague o recurso `/local/usage-sort-card.js` antigo.
 
@@ -89,7 +89,7 @@ card_width: 170px
 | `layout` | `vertical` | `horizontal` ou `vertical` |
 | `reorder` | `load` | Quando a nova ordem é aplicada. `load`: ao abrir o dashboard ou voltar para ele. `immediate`: logo após o toque. Número (ex.: `30` ou `"30"`): depois de N segundos sem toques. Outro valor dá erro |
 | `half_life_days` | `14` | Meia-vida dos cliques. Um clique de 14 dias atrás vale metade de um de hoje. `0` desliga (conta tudo para sempre) |
-| `storage` | `user` | `user`: salva no servidor do HA, por usuário (vale no celular e no tablet). `local`: só neste navegador |
+| `storage` | `user` | `user`: salva no servidor do HA, **separado por usuário** do HA. A ordem segue a pessoa no celular, no tablet e no computador. `local`: salva só neste navegador, **compartilhado** por todos os usuários que entrarem nele |
 | `storage_key` | `usage_sort_card` | Chave onde os dados ficam. Todos os cards com a mesma chave **compartilham as contagens**: a mesma luz em dois dashboards soma os cliques dos dois. Use chaves diferentes para ter contagens separadas |
 | `count_on` | `click` | `click`: qualquer toque no card. `action`: só quando o card dispara uma ação do HA (tap/hold) |
 | `scroll` | `false` | No horizontal, rola de lado em vez de dividir a largura |
@@ -134,7 +134,7 @@ Pontuação a cada toque: `pontuação_atual × 0,5^(dias_desde_último_uso / ha
 
 A ordem é aplicada com a propriedade CSS `order`: os cards nunca são removidos e recolocados na página, então câmeras ao vivo e iframes não reiniciam. A ordem de navegação pelo teclado (Tab) continua sendo a do YAML.
 
-Com `storage: user`, o card guarda uma cópia das contagens no navegador e já abre na última ordem conhecida, sem esperar o servidor. Se a leitura ou a gravação no servidor falhar, nada é sobrescrito: o card tenta de novo no próximo toque ou ao reabrir o dashboard.
+Com `storage: user`, o card guarda no navegador uma cópia das contagens de cada usuário e já abre na última ordem conhecida, sem esperar o servidor. A cópia de um usuário nunca é usada para outro: num tablet em que várias pessoas trocam de usuário, cada uma vê e grava só as próprias contagens. Se a leitura ou a gravação no servidor falhar, nada é sobrescrito: o card tenta de novo no próximo toque ou ao reabrir o dashboard.
 
 ## View de seções
 
@@ -151,16 +151,18 @@ No modo de edição do dashboard e no editor de cards, os toques não são conta
 
 O jeito mais simples é mudar o `storage_key`.
 
-Para zerar a chave atual, rode no console do navegador (F12) com o HA aberto:
+Para zerar a chave atual do usuário logado, rode no console do navegador (F12) com o HA aberto:
 
 ```js
-localStorage.removeItem("usage_sort_card__cache");
+Object.keys(localStorage)
+  .filter((k) => k.startsWith("usage_sort_card__"))
+  .forEach((k) => localStorage.removeItem(k));
 document.querySelector("home-assistant").hass.callWS({
   type: "frontend/set_user_data", key: "usage_sort_card", value: {}
 }).then(() => location.reload());
 ```
 
-Faça isso com o dashboard fechado nos outros aparelhos, ou recarregue-os em seguida. Um aparelho com o dashboard aberto ainda tem as contagens antigas na memória e as grava de volta no próximo toque. Nos outros navegadores, a cópia local antiga também é reenviada: rode a linha do `localStorage.removeItem` neles também.
+Faça isso com o dashboard fechado nos outros aparelhos, ou recarregue-os em seguida. Um aparelho com o dashboard aberto ainda tem as contagens antigas na memória e as grava de volta no próximo toque. Nos outros navegadores em que esse usuário entra, a cópia local antiga também é reenviada: rode as três primeiras linhas (as do `localStorage`) neles também.
 
 ## Testes
 

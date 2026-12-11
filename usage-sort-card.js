@@ -3,7 +3,7 @@
  * filhos pelo uso (mais usados primeiro), com layout horizontal ou vertical
  * e cards fixados no início ou no fim.
  */
-const USC_VERSION = "1.2.0";
+const USC_VERSION = "1.2.1";
 
 const hash = (s) => {
   let h = 5381;
@@ -93,16 +93,15 @@ class UsageSortCard extends HTMLElement {
       return { id, pin, idx, config: cardConfig, el: null, wrap: null };
     });
 
-    // Com storage no servidor, usa a última cópia conhecida para já desenhar
-    // na ordem certa, sem esperar a resposta do servidor.
-    this._hadCache = false;
+    // As contagens em memória têm um "dono" (tipo de storage + chave + usuário).
+    // Com storage no servidor, a cópia local do usuário permite já desenhar na
+    // ordem certa, sem esperar a resposta do servidor.
+    let uid = this._userId();
     if (c.storage === "user") {
-      const cached = this._readLocal(this._cacheKey());
-      if (cached && Object.keys(cached).length) {
-        this._merge(cached);
-        this._hadCache = true;
-      }
+      this._removeLocal(`${c.storage_key}__cache`); // cópia da v1.1, sem usuário
+      if (!uid) uid = this._getLocalRaw(this._lastUserKey());
     }
+    this._switchOwner(uid);
 
     this._ready = this._build();
   }
@@ -111,7 +110,16 @@ class UsageSortCard extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     for (const it of this._items) if (it.el) it.el.hass = hass;
-    if (first) this._reload();
+    let switched = false;
+    if (this._config && this._config.storage === "user") {
+      const uid = this._userId();
+      if (uid) {
+        switched = this._switchOwner(uid);
+        if (first || switched) this._setLocalRaw(this._lastUserKey(), uid);
+      }
+    }
+    if (switched) this._apply(false); // outro usuário: some a ordem do anterior
+    if (first || switched) this._reload();
   }
 
   get hass() {
@@ -312,8 +320,63 @@ class UsageSortCard extends HTMLElement {
   }
 
   // ---------- armazenamento ----------
-  _cacheKey() {
-    return `${this._config.storage_key}__cache`;
+  _userId() {
+    return (this._hass && this._hass.user && this._hass.user.id) || null;
+  }
+
+  _owner(uid) {
+    const c = this._config;
+    return c.storage === "local" ? `local|${c.storage_key}` : `user|${c.storage_key}|${uid || ""}`;
+  }
+
+  // Troca o dono das contagens em memória. Se mudou (outro usuário, outra
+  // chave, outro storage), descarta tudo o que estava na memória, para nunca
+  // gravar as contagens de uma pessoa nos dados de outra.
+  _switchOwner(uid) {
+    const owner = this._owner(uid);
+    if (owner === this._statsOwner) return false;
+    this._statsOwner = owner;
+    this._stats = {};
+    this._pending = false;
+    this._loaded = false;
+    this._hadCache = false;
+    clearTimeout(this._timer);
+    if (this._config.storage === "user" && uid) {
+      const cached = this._readLocal(this._cacheKey(uid));
+      if (Object.keys(cached).length) {
+        this._merge(cached);
+        this._hadCache = true;
+      }
+    }
+    return true;
+  }
+
+  _cacheKey(uid) {
+    return `${this._config.storage_key}__cache__${uid}`;
+  }
+
+  _lastUserKey() {
+    return `${this._config.storage_key}__last_user`;
+  }
+
+  // Grava a cópia local só se ela é do usuário logado agora.
+  _writeCache(data) {
+    if (this._config.storage !== "user") return;
+    const uid = this._userId();
+    if (!uid || this._owner(uid) !== this._statsOwner) return;
+    this._writeLocal(this._cacheKey(uid), data);
+  }
+
+  _getLocalRaw(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  _setLocalRaw(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* cheio ou bloqueado */ }
+  }
+
+  _removeLocal(key) {
+    try { localStorage.removeItem(key); } catch (e) { /* bloqueado */ }
   }
 
   _readLocal(key) {
@@ -360,10 +423,11 @@ class UsageSortCard extends HTMLElement {
   }
 
   async _reload() {
+    const owner = this._statsOwner;
     const data = await this._read();
-    if (data === null) return;
+    if (data === null || owner !== this._statsOwner) return; // falhou ou trocou de usuário
     this._merge(data);
-    if (this._config.storage === "user") this._writeLocal(this._cacheKey(), this._stats);
+    this._writeCache(this._stats);
     const animate = this._loaded || this._hadCache;
     this._loaded = true;
     await this._ready;
@@ -374,9 +438,12 @@ class UsageSortCard extends HTMLElement {
   _save() {
     // fila: um save por vez; lê o que está salvo, junta com tudo o que temos
     // em memória (o mais recente de cada card vence) e grava.
+    const owner = this._statsOwner;
     this._saveChain = this._saveChain.then(async () => {
+      if (owner !== this._statsOwner) return; // trocou de usuário: descarta
       const key = this._config.storage_key;
       const cur = await this._read();
+      if (owner !== this._statsOwner) return;
       if (cur === null) {
         this._pending = true; // não grava às cegas; tenta no próximo save/reload
         return;
@@ -388,7 +455,7 @@ class UsageSortCard extends HTMLElement {
         this._pending = false;
         return;
       }
-      this._writeLocal(this._cacheKey(), cur);
+      this._writeCache(cur);
       try {
         await this._hass.callWS({ type: "frontend/set_user_data", key, value: cur });
         this._pending = false;

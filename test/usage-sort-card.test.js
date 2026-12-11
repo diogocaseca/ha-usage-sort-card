@@ -321,11 +321,72 @@ test("com storage user, abre na última ordem conhecida antes de o servidor resp
   const { create, env } = loadCard();
   const cards = [tile("a.x"), tile("a.y")];
   await create({ cards }, fakeHass({ [KEY]: { "a.y": entry(4) } }));
-  assert.ok(env.localStorage.getItem(KEY + "__cache"));
+  assert.ok(env.localStorage.getItem(KEY + "__cache__u1"));
 
   const offline = await create({ cards }); // sem hass: só a cópia local
   assert.equal(offline._hadCache, true);
   assert.deepEqual(visibleOrder(offline), ["a.y", "a.x"]);
+});
+
+test("dois usuários no mesmo navegador: um não herda as contagens do outro", async () => {
+  const { create, env } = loadCard();
+  const cards = [tile("a.x"), tile("a.y")];
+  const ana = fakeHass({ [KEY]: { "a.y": entry(4) } }, "ana");
+  const beto = fakeHass({}, "beto");
+
+  const cardAna = await create({ cards }, ana);
+  assert.deepEqual(visibleOrder(cardAna), ["a.y", "a.x"]);
+
+  const cardBeto = await create({ cards }, beto);
+  assert.deepEqual(visibleOrder(cardBeto), ["a.x", "a.y"]);
+  cardBeto._items[0].wrap.dispatch("click");
+  await cardBeto._saveChain;
+  assert.deepEqual(Object.keys(beto.data[KEY]), ["a.x"]);
+  assert.equal(JSON.parse(env.localStorage.getItem(KEY + "__cache__ana"))["a.y"].n, 4);
+  assert.equal(JSON.parse(env.localStorage.getItem(KEY + "__cache__beto"))["a.y"], undefined);
+});
+
+test("trocar de usuário com o card aberto descarta as contagens do anterior", async () => {
+  const { create } = loadCard();
+  const ana = fakeHass({ [KEY]: { "a.y": entry(4) } }, "ana");
+  const beto = fakeHass({}, "beto");
+  const card = await create({ cards: [tile("a.x"), tile("a.y")] }, ana);
+  assert.deepEqual(visibleOrder(card), ["a.y", "a.x"]);
+
+  card.hass = beto;
+  await sleep(0);
+  assert.deepEqual(visibleOrder(card), ["a.x", "a.y"]);
+  card._items[0].wrap.dispatch("click");
+  await card._saveChain;
+  assert.deepEqual(Object.keys(beto.data[KEY]), ["a.x"]);
+  assert.deepEqual(Object.keys(ana.data[KEY]), ["a.y"]);
+});
+
+test("um save na fila de um usuário não é gravado para o próximo", async () => {
+  const { create } = loadCard();
+  const ana = fakeHass({}, "ana");
+  const beto = fakeHass({}, "beto");
+  const card = await create({ cards: [tile("a.x")] }, ana);
+  card._items[0].wrap.dispatch("click"); // save da Ana entra na fila
+  card.hass = beto;                       // troca antes de o save rodar
+  await card._saveChain;
+  assert.equal(beto.data[KEY], undefined);
+});
+
+test("apaga a cópia local antiga, sem usuário (v1.1)", async () => {
+  const old = JSON.stringify({ "a.y": entry(9) });
+  const { create, env } = loadCard({ localData: { [KEY + "__cache"]: old } });
+  const card = await create({ cards: [tile("a.x"), tile("a.y")] }, fakeHass({}, "beto"));
+  assert.equal(env.localStorage.getItem(KEY + "__cache"), null);
+  assert.deepEqual(visibleOrder(card), ["a.x", "a.y"]);
+});
+
+test("mudar a storage_key do mesmo card não mistura as contagens", async () => {
+  const { create } = loadCard();
+  const hass = fakeHass({ [KEY]: { "a.y": entry(4) } });
+  const card = await create({ cards: [tile("a.x"), tile("a.y")] }, hass);
+  card.setConfig({ storage_key: "nova", cards: [tile("a.x"), tile("a.y")] });
+  assert.equal(Object.keys(card._stats).length, 0);
 });
 
 test("storage: local guarda no navegador e não usa o servidor", async () => {
